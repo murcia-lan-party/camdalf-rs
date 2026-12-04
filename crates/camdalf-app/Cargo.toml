@@ -1,0 +1,39 @@
+[package]
+name = "camdalf-app"
+version.workspace = true
+edition.workspace = true
+description = "Camdalf 3: consola de control PTZ de baja latencia (egui + wgpu)"
+
+[lib]
+name = "camdalf_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "camdalf"
+path = "src/main.rs"
+
+[features]
+default = ["gamepad"]
+gamepad = ["dep:gilrs"]
+
+[dependencies]
+camdalf-core.workspace = true
+camdalf-ptz.workspace = true
+camdalf-video.workspace = true
+camdalf-focus.workspace = true
+camdalf-obs.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+eframe = { version = "0.38.0", default-features = false, features = ["wgpu", "wayland", "x11", "default_fonts"] }
+egui = "0.38.0"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+gilrs = { version = "0.11.2", optional = true }
+libc = "0.2"
+
+[dev-dependencies]
+egui_kittest = { version = "0.38.0", features = ["wgpu", "snapshot", "eframe"] }

@@ -1,0 +1,79 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-24.04
+    # Mismo entorno que el toolbox de desarrollo: ffmpeg-sys-next necesita
+    # FFmpeg 8 y Ubuntu 24.04 trae la 6.
+    container: registry.fedoraproject.org/fedora:44
+    timeout-minutes: 45
+    steps:
+      - name: Dependencias
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            git tar gzip zstd gcc gcc-c++ binutils \
+            rust cargo clippy clang pkgconf-pkg-config \
+            ffmpeg-free-devel pipewire-devel systemd-devel libva-devel
+
+      - uses: actions/checkout@v4
+
+      - name: Clave de caché
+        id: key
+        run: echo "rustc=$(rustc -V | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      # Caché de GitHub: dependencias descargadas y compiladas (target/).
+      # Cambia cuando cambian Cargo.lock o la versión de rustc; si no hay
+      # coincidencia exacta se parte de la caché más reciente.
+      - name: Caché de cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-fedora44-${{ steps.key.outputs.rustc }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-fedora44-${{ steps.key.outputs.rustc }}-
+
+      - name: Compilar
+        run: cargo build --release --locked -p camdalf-app -p camdalf-ptz --bins
+
+      - name: Pruebas
+        run: cargo test --workspace --locked
+
+      - name: Empaquetar
+        run: |
+          d=camdalf-linux-x86_64
+          mkdir -p "$d/bin"
+          cp target/release/camdalf target/release/camdalf-mock "$d/bin/"
+          strip "$d/bin/camdalf" "$d/bin/camdalf-mock"
+          cp camdalf README.md PUESTA_EN_MARCHA.md "$d/"
+          tar -czf "$d.tar.gz" "$d"
+          sha256sum "$d.tar.gz" > "$d.tar.gz.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: camdalf-linux-x86_64
+          path: |
+            camdalf-linux-x86_64.tar.gz
+            camdalf-linux-x86_64.tar.gz.sha256
+          if-no-files-found: error

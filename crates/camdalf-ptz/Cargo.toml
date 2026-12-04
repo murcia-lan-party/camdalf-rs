@@ -1,0 +1,27 @@
+[package]
+name = "camdalf-ptz"
+version.workspace = true
+edition.workspace = true
+description = "Control PTZ/foco de baja latencia (ONVIF, DVRIP/Sofia, /form CGI, Dahua CGI) y cámara simulada"
+
+[dependencies]
+camdalf-core.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+roxmltree = "0.21"
+md5 = "0.8"
+sha1 = "0.11"
+base64 = "0.23"
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+[[bin]]
+name = "camdalf-mock"
+path = "src/bin/camdalf-mock.rs"

@@ -1,0 +1,14 @@
+[package]
+name = "camdalf-focus"
+version.workspace = true
+edition.workspace = true
+
+[features]
+# Expone la lente simulada (`camdalf_focus::sim`) para demos o pruebas de la GUI.
+sim = []
+
+[dependencies]
+camdalf-core.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true

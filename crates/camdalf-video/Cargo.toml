@@ -1,0 +1,27 @@
+[package]
+name = "camdalf-video"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+camdalf-core.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true
+tokio.workspace = true
+# Sólo libavcodec + libavutil: el demuxer RTSP es retina, no libavformat.
+ffmpeg-sys-next = { version = "9.1.1", default-features = false, features = ["avcodec"] }
+libc = "0.2"
+retina = "0.4.22"
+futures = "0.3.34"
+url = "2.5.9"
+pipewire = { version = "0.10.1", features = ["v1_0_0"] }
+png = "0.18.1"
+jpeg-encoder = "0.7.1"
+# retina 0.4.22 no compila con pretty-hex 0.4.3 (campo nuevo en HexConfig).
+# Fijarlo aquí obliga a todo el workspace a resolver 0.4.1.
+pretty-hex = "=0.4.1"
+
+[dev-dependencies]
+parking_lot.workspace = true
+tracing-subscriber = { workspace = true, features = ["env-filter"] }

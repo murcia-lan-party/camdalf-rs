@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Lanzador de Camdalf 3.
+#
+# Por defecto ejecuta el binario dentro del runtime Flatpak
+# org.freedesktop.Platform//26.08, que trae FFmpeg con VAAPI para H.264 y
+# H.265 (el FFmpeg de Fedora sólo decodifica H.264 por software y no tiene
+# H.265). Con --host se ejecuta directamente en el sistema.
+#
+#   ./camdalf                 normal
+#   ./camdalf --host          sin Flatpak (sólo H.264 por software)
+#   RUST_LOG=debug ./camdalf  más registro
+#   ./camdalf --help          opciones del programa
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+BIN="${CAMDALF_BIN:-$HERE/target/release/camdalf}"
+# Paquete ya compilado (artefacto de GitHub Actions): el binario va en bin/.
+if [ -z "${CAMDALF_BIN:-}" ] && [ ! -x "$BIN" ] && [ -x "$HERE/bin/camdalf" ]; then
+    BIN="$HERE/bin/camdalf"
+fi
+RUNTIME="org.freedesktop.Platform//26.08"
+
+HOST=0
+ARGS=()
+for a in "$@"; do
+    case "$a" in
+        --host) HOST=1 ;;
+        *) ARGS+=("$a") ;;
+    esac
+done
+
+if [ ! -x "$BIN" ]; then
+    echo "No encuentro $BIN. Compílalo primero con ./build.sh" >&2
+    exit 1
+fi
+
+mkdir -p "$HOME/.config/camdalf"
+
+if [ "$HOST" = 0 ] && command -v flatpak >/dev/null 2>&1 && flatpak info "$RUNTIME" >/dev/null 2>&1; then
+    ENVS=()
+    for v in RUST_LOG CAM_HOST CAM_PORT CAM_USER CAM_PASS CAMDALF_VAAPI_DEVICE CAMDALF_AV_LOG; do
+        if [ -n "${!v:-}" ]; then
+            ENVS+=("--env=$v=${!v}")
+        fi
+    done
+    exec flatpak run \
+        --device=all \
+        --share=network --share=ipc \
+        --socket=wayland --socket=fallback-x11 \
+        --filesystem=xdg-run/pipewire-0 \
+        --filesystem=xdg-config/camdalf:create \
+        --filesystem=xdg-config/user-dirs.dirs:ro \
+        --filesystem=xdg-pictures/Camdalf:create \
+        --filesystem="$HERE" \
+        "${ENVS[@]}" \
+        --command="$BIN" \
+        "$RUNTIME" "${ARGS[@]}"
+fi
+
+if [ "$HOST" = 0 ]; then
+    echo "AVISO: no está el runtime $RUNTIME (instálalo con:" >&2
+    echo "  flatpak install flathub $RUNTIME org.freedesktop.Platform.codecs-extra//26.08-extra)" >&2
+fi
+echo "AVISO: ejecutando fuera de Flatpak: sólo H.264 por software (más CPU y algo más de retardo), sin H.265." >&2
+exec "$BIN" "${ARGS[@]}"
